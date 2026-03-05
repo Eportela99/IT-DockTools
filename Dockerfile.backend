@@ -1,0 +1,19 @@
+FROM golang:1.22-alpine AS builder
+
+RUN apk add --no-cache git ca-certificates
+
+WORKDIR /app
+COPY backend/go.mod ./
+ENV GONOSUMDB="*"
+ENV GOFLAGS="-mod=mod"
+RUN go mod download || true
+
+COPY backend/ .
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o /it-toolbox .
+
+# Final stage
+FROM alpine:3.19
+RUN apk add --no-cache ca-certificates iputils traceroute curl
+COPY --from=builder /it-toolbox /it-toolbox
+EXPOSE 8080
+ENTRYPOINT ["/it-toolbox"]
